@@ -251,14 +251,21 @@
   }
 
   /* ---------------- 分区：名单与考勤（A1） ---------------- */
-  function renderRoster(){
+  /** 根据当前名单实时计算考勤统计条（供整页渲染与局部刷新共用） */
+  function statusChipsHtml(){
     var students = state.roster.学生 || [];
     var statusCount = {};
     STATUS.forEach(function(s){ statusCount[s] = 0; });
     students.forEach(function(s){ if(statusCount[s.状态] !== undefined) statusCount[s.状态]++; });
-    var chips = STATUS.map(function(s){
+    return STATUS.map(function(s){
       return '<span class="chipstat">' + s + ' <b>' + statusCount[s] + "</b></span>";
     }).join("");
+  }
+  function rosterMetaHtml(){
+    return (state.roster.学生 || []).length + " 人 · 更新于 " + esc(state.roster.更新时间);
+  }
+  function renderRoster(){
+    var students = state.roster.学生 || [];
 
     var rows = students.map(function(s, i){
       var opts = STATUS.map(function(st){
@@ -275,8 +282,8 @@
     byId("mainPanel").innerHTML =
       '<div class="page-head"><div><h2>名单与考勤</h2><p class="sub">导入时校验重复 / 非法学号，考勤状态可标记并保存到本地，纳入数据入仓。</p></div>' +
         '<button class="btn primary" data-act="openImport">+ 导入名单</button></div>' +
-      '<div class="chips">' + chips + '</div>' +
-      '<div class="card"><div class="card-bar"><b>选课名单</b><span class="muted">' + students.length + ' 人 · 更新于 ' + esc(state.roster.更新时间) + "</span></div>" +
+      '<div class="chips" id="statusChips">' + statusChipsHtml() + '</div>' +
+      '<div class="card"><div class="card-bar"><b>选课名单</b><span class="muted" id="rosterMeta">' + rosterMetaHtml() + "</span></div>" +
         '<div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>学号</th><th>姓名</th><th>专业</th><th>考勤状态</th><th>备注</th></tr></thead>' +
         "<tbody>" + (rows || '<tr><td colspan="6" class="empty">暂无名单，点击「导入名单」开始</td></tr>') + "</tbody></table></div></div>" +
       '<div class="card tip"><b>数据质量规则</b><p>学号须为 8–12 位数字；重复学号保留首次出现；专业为空自动填「未填写」。导入预览会逐行标注跳过原因。</p></div>';
@@ -733,7 +740,14 @@
       var sel = e.target.closest(".sel-status");
       if(sel){
         var i = parseInt(sel.getAttribute("data-idx"), 10);
-        if(state.roster.学生[i]){ state.roster.学生[i].状态 = sel.value; saveRoster(); toast("考勤已保存"); }
+        if(state.roster.学生[i]){
+          state.roster.学生[i].状态 = sel.value;
+          state.roster.更新时间 = new Date().toLocaleString("zh-CN");
+          saveRoster();
+          var chips = byId("statusChips"); if(chips) chips.innerHTML = statusChipsHtml();
+          var meta = byId("rosterMeta"); if(meta) meta.textContent = rosterMetaHtml();
+          toast("考勤已保存");
+        }
       }
     });
     document.addEventListener("input", function(e){
@@ -743,7 +757,11 @@
       }
     });
     document.addEventListener("blur", function(e){
-      if(e.target.classList && e.target.classList.contains("inp-remark")) saveRoster();
+      if(e.target.classList && e.target.classList.contains("inp-remark")){
+        state.roster.更新时间 = new Date().toLocaleString("zh-CN");
+        saveRoster();
+        var meta = byId("rosterMeta"); if(meta) meta.textContent = rosterMetaHtml();
+      }
     }, true);
   }
 
